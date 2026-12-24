@@ -6,52 +6,34 @@
 /*   By: donghank <donghank@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2024/07/12 23:26:07 by donghank          #+#    #+#             */
-/*   Updated: 2024/08/21 14:33:17 by donghank         ###   ########.fr       */
+/*   Updated: 2026/12/24 13:29:18 by donghank         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #ifndef SO_LONG_H
 # define SO_LONG_H
 
-/*------------- INCLUDE -------------*/
-# include <unistd.h>
-# include <stdio.h>
+# include <fcntl.h>
 # include <stdlib.h>
-# include <errno.h>
-# include "struct.h"
+# include <unistd.h>
 # include "libft.h"
-/*-------------- TILE BITE ------------*/
-# define TILES		32
 
-/*------------- CHARACTER -------------*/
-# define IMG_HIGHT	32
-# define IMG_WIDTH	32
+# define TILE_SIZE		32
 
-/*------------- MAP -------------*/
-# define WALL		'1'
-# define EMPTY		'0'
-# define COLLECTER	'C'
-# define PLAYER		'P'
-# define EXIT		'E'
+/* X11 events */
+# define EVENT_KEY_PRESS	2
+# define EVENT_CLOSE		17
+# define KEY_PRESS_MASK		1
 
-/*------------- X_EVENT_KEYS -------------*/
-# define X_EVENT_KEY_PRESS		2
-# define X_EVENT_KEY_RELEASE	3
-# define X_EVENT_KEY_EXIT		17
-
-/*------------- KEY MAPPING FOR LINUX-------------*/
 # ifdef __linux__
-#  define OS	"linux"
 #  include "../mlx_linux/mlx.h"
 #  define KEY_W		119
 #  define KEY_A		97
 #  define KEY_S		115
 #  define KEY_D		100
 #  define KEY_ESC	65307
-/*------------- KEY MAPPING FOR MACOS -------------*/
 # elif __APPLE__
 #  include "../mlx_mac/mlx.h"
-#  define OS		"macos"
 #  define KEY_W		13
 #  define KEY_A		0
 #  define KEY_S		1
@@ -59,52 +41,68 @@
 #  define KEY_ESC	53
 # endif
 
-/*------------- PATH_PLAYER.C -------------*/
-void	free_visited(int **visited, int height);
-int		**init_visited(t_game *game);
-void	dfs(t_game *game, t_check *check, int y, int x);
-void	init_check(t_game *game, t_check *check);
-void	check_path(t_game *game);
+/* Characters used in a .ber file */
+enum e_tile
+{
+	FLOOR = '0',
+	WALL = '1',
+	ITEM = 'C',
+	EXIT = 'E',
+	PLAYER = 'P'
+};
 
-/*------------- PLAYER_MOVE.C -------------*/
-int		check_valid_move(t_game *game, int y, int x, int keysym);
-int		check_player_move(int keysym, t_game *game);
-void	pass_exit(t_game *game, int prev_y, int prev_x);
-void	img_update_player(t_game *game, int prev_y, int prev_x);
+/* rows is NULL-terminated and holds no newline characters */
+typedef struct s_map
+{
+	char	**rows;
+	int		width;
+	int		height;
+	int		item_count;
+	int		exit_count;
+	int		player_count;
+	int		player_x;
+	int		player_y;
+}	t_map;
 
-/*------------- INIT.C -------------*/
-void	init_mlx(t_game *game);
-void	init_game_param(t_game *game);
-void	init_map(t_game *game, int fd);
-void	gen_map_col(t_game *game, char *line, int len);
+typedef struct s_images
+{
+	void	*floor;
+	void	*wall;
+	void	*item;
+	void	*exit;
+	void	*player;
+}	t_images;
 
-/*------------- DRAW_IMG.C -------------*/
-void	put_image_pixel(t_game *game, char texture, int h, int w);
-void	draw_map(t_game *game, char *line, int len);
+typedef struct s_game
+{
+	void		*mlx;
+	void		*win;
+	t_images	images;
+	t_map		map;
+	int			move_count;
+}	t_game;
 
-/*------------- MAP.C -------------*/
-int		set_map_val(t_game *game, char compo);
-int		map_checking(t_game *game, char *line, int wall_check, int fd);
-int		check_lastline(char *line);
-int		generate_map(t_game *game, int fd);
+/* map_read.c */
+char	**read_rows(char *path);
+void	free_rows(char **rows);
 
-/*------------- SO_LONG.C -------------*/
-void	show_move(int c);
-void	free_images(t_game *game);
-int		close_game(t_game *game, int type);
-int		key_press(int keysym, t_game *game);
-void	check_map_compo(t_game *game, int fd);
+/* map_check.c */
+char	*check_map(t_map *map);
 
-/*------------- UTIL_MAP.C -------------*/
-void	put_image_wall(t_game *game, char texture, int h, int w);
-void	put_image_collec(t_game *game, char texture, int h, int w);
-void	put_image_player(t_game *game, char texture, int h, int w);
-void	put_image_empty(t_game *game, char texture, int h, int w);
-void	put_image_exit(t_game *game, char texture, int h, int w);
+/* map_path.c */
+int		is_everything_reachable(t_map *map);
 
-/*------------- MAIN.C -------------*/
-void	free_mlx_lib(t_game *game);
-int		close_error(int err_type);
-void	detect_os(t_game game);
+/* render.c */
+int		load_images(t_game *game);
+void	destroy_images(t_game *game);
+void	draw_tile(t_game *game, int x, int y);
+void	draw_map(t_game *game);
+
+/* events.c */
+int		on_key_press(int key, t_game *game);
+int		on_close(t_game *game);
+
+/* main.c */
+void	quit(t_game *game, char *error);
 
 #endif

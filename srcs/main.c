@@ -6,103 +6,73 @@
 /*   By: donghank <donghank@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2024/07/12 23:25:44 by donghank          #+#    #+#             */
-/*   Updated: 2024/08/21 14:27:56 by donghank         ###   ########.fr       */
+/*   Updated: 2026/12/24 13:29:38 by donghank         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "so_long.h"
 
-/* to treat the errors */
-int	close_error(int err_type)
+/*
+	Frees everything and leaves the program. Without an error, the exit status
+	is 0.
+*/
+void	quit(t_game *game, char *error)
 {
-	ft_printf("\033[1;31m[ERROR]: \033[0m");
-	if (err_type == -1)
-		ft_printf("Fail to open the map.\n");
-	else if (err_type == 0)
-		ft_printf("The map formule error\n");
-	else if (err_type == 1)
-		ft_printf("The map must be rectangular.\n");
-	else if (err_type == 2)
-		ft_printf("The argument must be <exec> <map_name.ber>. \n");
-	else if (err_type == 3)
-		ft_printf("The map is not surrounded by the wall. \n");
-	else if (err_type == 4)
-		ft_printf("The wall does not exist. \n");
-	else if (err_type == 5)
-		ft_printf("The player or the exit must be one. \n");
-	else if (err_type == 6)
-		ft_printf("Make sure of the name of the map.\n");
-	else if (err_type == 7)
-		ft_printf("Fail to allocate it. \n");
+	if (game->mlx)
+		destroy_images(game);
+	if (game->win)
+		mlx_destroy_window(game->mlx, game->win);
+	if (game->mlx)
+		mlx_destroy_display(game->mlx);
+	free(game->mlx);
+	free_rows(game->map.rows);
+	if (!error)
+		exit(EXIT_SUCCESS);
+	ft_putendl_fd("Error", STDERR_FILENO);
+	ft_putendl_fd(error, STDERR_FILENO);
 	exit(EXIT_FAILURE);
 }
 
-/* detect the os for mlx_hook*/
-void	detect_os(t_game game)
+static int	is_ber_file(char *path)
 {
-	if (ft_strncmp(OS, "linux", 5) == 0)
-	{
-		mlx_hook(game.win, X_EVENT_KEY_PRESS, 1L << 0, &key_press, &game);
-		mlx_hook(game.win, X_EVENT_KEY_EXIT, 1L << 0, &close_game, &game);
-	}
-	if (ft_strncmp(OS, "macos", 5) == 0)
-	{
-		mlx_hook(game.win, X_EVENT_KEY_PRESS, 0, &key_press, &game);
-		mlx_hook(game.win, X_EVENT_KEY_EXIT, 0, &close_game, &game);
-	}
+	size_t	len;
+
+	len = ft_strlen(path);
+	return (len > 4 && !ft_strncmp(path + len - 4, ".ber", 5));
 }
 
-/* free mlx lib resources */
-void	free_mlx_lib(t_game *game)
+static void	open_window(t_game *game)
 {
-	free_images(game);
-	if (game->win)
-	{
-		mlx_destroy_window(game->mlx, game->win);
-		game->win = NULL;
-	}
-	if (game->mlx)
-	{
-		mlx_destroy_display(game->mlx);
-		free(game->mlx);
-		game->mlx = NULL;
-	}
+	game->mlx = mlx_init();
+	if (!game->mlx)
+		quit(game, "Cannot start MiniLibX");
+	if (!load_images(game))
+		quit(game, "Cannot load the images");
+	game->win = mlx_new_window(game->mlx, game->map.width * TILE_SIZE,
+			game->map.height * TILE_SIZE, "so_long");
+	if (!game->win)
+		quit(game, "Cannot open a window");
 }
 
-/* check arguemet line is valid */
-int	check_arg_line(int ac, char **av)
-{
-	if (ac != 2)
-		return (1);
-	if (ft_strncmp(av[1] + ft_strlen(av[1]) - 4, ".ber", 4) != 0)
-		return (1);
-	return (0);
-}
-
-int	main(int ac, char **av)
+int	main(int argc, char **argv)
 {
 	t_game	game;
-	int		fd;
+	char	*error;
 
-	if (check_arg_line(ac, av) == 1)
-		return (ft_printf("[ERROR]\n"), 1);
-	fd = open(av[1], O_RDONLY);
-	if (fd == -1)
-		close_error(-1);
-	init_game_param(&game);
-	if (generate_map(&game, fd) == 1)
-		return (1);
-	close(fd);
-	init_mlx(&game);
-	if (!game.mlx || !game.win)
-		return (ft_printf("[ERROR]: Fail\n"), free_mlx_lib(&game), 1);
-	fd = open(av[1], O_RDONLY);
-	if (fd == -1)
-		return (ft_printf("[ERROR]: Fail\n"), free_mlx_lib(&game), 1);
-	init_map(&game, fd);
-	close(fd);
-	detect_os(game);
+	ft_bzero(&game, sizeof(game));
+	if (argc != 2 || !is_ber_file(argv[1]))
+		quit(&game, "Usage: ./so_long map.ber");
+	game.map.rows = read_rows(argv[1]);
+	if (!game.map.rows)
+		quit(&game, "Cannot read the map");
+	error = check_map(&game.map);
+	if (error)
+		quit(&game, error);
+	open_window(&game);
+	draw_map(&game);
+	mlx_hook(game.win, EVENT_KEY_PRESS, KEY_PRESS_MASK,
+		(void *)on_key_press, &game);
+	mlx_hook(game.win, EVENT_CLOSE, 0, (void *)on_close, &game);
 	mlx_loop(game.mlx);
-	free_mlx_lib(&game);
 	return (0);
 }

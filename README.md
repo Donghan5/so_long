@@ -6,7 +6,7 @@ Score: **100/100**
 
 ## Build and run
 
-On Linux, the X11 and Xext development packages are required (`libx11-dev` and `libxext-dev` on Debian and Ubuntu). MiniLibX is included for Linux and macOS, and the Makefile picks the right one.
+On Linux, the X11 and Xext development packages are required (`libx11-dev` and `libxext-dev` on Debian and Ubuntu). MiniLibX is included.
 
 ```bash
 make
@@ -34,18 +34,21 @@ A map is a text file with the `.ber` extension:
 | `E` | Exit (exactly one) |
 | `C` | Item to collect (at least one) |
 
-Before starting, the game checks that the map is rectangular, surrounded by walls, and that the player can reach every item and the exit. Reachability is checked with a flood fill. The `maps/` directory also contains invalid maps for testing these checks.
+Before opening a window, the game checks that the map is rectangular, surrounded by walls, and that the player can reach every item and the exit. Reachability is checked with a flood fill. The `maps/` directory also contains invalid maps for testing these checks.
 
 ## Limitations
 
-- The code does not compile as is with GCC 15, which treats the `mlx_hook` callback types as errors.
+- The bundled macOS version of MiniLibX has no `mlx_destroy_display`, so the game currently builds on Linux only.
 - There are no enemies or animations (bonus part).
 
 ## Structure
 
 | Path | Content |
 |---|---|
-| `srcs/`, `includes/` | Game code |
+| `srcs/map_read.c`, `srcs/map_check.c`, `srcs/map_path.c` | Reading and checking the map |
+| `srcs/render.c` | Images and drawing |
+| `srcs/events.c` | Keyboard, moves and end of the game |
+| `srcs/main.c` | Start-up and clean-up |
 | `maps/`, `imgs/` | Maps and textures |
 | `mlx_linux/`, `mlx_mac/` | MiniLibX |
 | `libft/` | Bundled copy of my C library |
